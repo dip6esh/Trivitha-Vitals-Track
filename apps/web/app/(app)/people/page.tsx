@@ -1,6 +1,11 @@
+import Link from 'next/link';
 import { GENDERS, RELATIONSHIPS, ageFromDob, initialOf, profileFromRow } from '@trivitha/shared';
+import { Icon } from '@/components/icons';
+import { Tip } from '@/components/tip';
 import { createClient } from '@/lib/supabase/server';
 import { deleteProfile, saveProfile, setArchived } from './actions';
+
+const added = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function PeoplePage({ searchParams }: PageProps<'/people'>) {
   const sp = await searchParams;
@@ -16,8 +21,15 @@ export default async function PeoplePage({ searchParams }: PageProps<'/people'>)
   return (
     <div className="stack">
       <div className="row between">
-        <h1>People</h1>
-        {!showForm && <a className="primary btn" href="/people?new=1">Add profile</a>}
+        <div className="row">
+          <h1>People</h1>
+          <Tip text="Tap a person to open their dashboard. Archiving hides a profile but keeps its history. Deleting removes it and its readings." />
+        </div>
+        {!showForm && (
+          <Link className="ib primary" href="/people?new=1" aria-label="Add profile" title="Add profile" prefetch>
+            <Icon name="plus" />
+          </Link>
+        )}
       </div>
 
       {showForm && (
@@ -33,7 +45,7 @@ export default async function PeoplePage({ searchParams }: PageProps<'/people'>)
           </div>
           {error && <p role="alert" className="error">{error}</p>}
           <div className="two">
-            <a className="btn" href="/people">Cancel</a>
+            <Link className="btn" href="/people">Cancel</Link>
             <button className="primary">{editing ? 'Save profile' : 'Add profile'}</button>
           </div>
         </form>
@@ -41,34 +53,44 @@ export default async function PeoplePage({ searchParams }: PageProps<'/people'>)
 
       <div className="grid">
         {profiles.map((p) => (
-          <div key={p.id} className={`card ${p.archivedAt ? 'off' : ''}`}>
-            <div className="row">
+          <div key={p.id} className={`card person ${p.archivedAt ? 'off' : ''}`}>
+            <div className="open">
               <span className="av">{initialOf(p.fullName)}</span>
-              <div>
+              <span>
                 <b>{p.fullName}</b>
-                <div className="muted">{p.relationship}, {ageFromDob(p.dateOfBirth)} years{p.archivedAt ? ', archived' : ''}</div>
-              </div>
+                <span className="muted">{p.relationship}, {ageFromDob(p.dateOfBirth)} years{p.archivedAt ? ', archived' : ''}</span>
+                <span className="muted">Added {added(p.createdAt)}</span>
+              </span>
             </div>
-            <div className="row foot">
-              <a className="btn" href={`/people?edit=${p.id}`}>Edit</a>
-              <form action={setArchived}>
-                <input type="hidden" name="id" value={p.id} />
-                <input type="hidden" name="archive" value={p.archivedAt ? '0' : '1'} />
-                <button>{p.archivedAt ? 'Restore' : 'Archive'}</button>
-              </form>
-              {confirming === p.id ? (
-                <form action={deleteProfile}>
+            <div className="row between foot">
+              <span className="muted">No readings yet</span>
+              <span className="row">
+                <Link className="ib" href={`/people?edit=${p.id}`} aria-label="Edit profile" title="Edit profile"><Icon name="edit" /></Link>
+                <form action={setArchived}>
                   <input type="hidden" name="id" value={p.id} />
-                  <button className="danger">Confirm delete with all readings</button>
+                  <input type="hidden" name="archive" value={p.archivedAt ? '0' : '1'} />
+                  <button className="ib" aria-label={p.archivedAt ? 'Restore profile' : 'Archive profile'} title={p.archivedAt ? 'Restore profile' : 'Archive profile'}><Icon name="arch" /></button>
                 </form>
-              ) : (
-                <a className="btn" href={`/people?delete=${p.id}`}>Delete</a>
-              )}
+                {confirming === p.id ? (
+                  <form action={deleteProfile}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <button className="danger">Confirm delete with all readings</button>
+                  </form>
+                ) : (
+                  <Link className="ib" href={`/people?delete=${p.id}`} aria-label="Delete profile" title="Delete profile"><Icon name="del" /></Link>
+                )}
+              </span>
             </div>
           </div>
         ))}
-        {profiles.length === 0 && !showForm && <p className="muted">No profiles yet. Add yourself first, then family members.</p>}
       </div>
+      {profiles.length === 0 && !showForm && (
+        <div className="empty">
+          <Icon name="people" />
+          <p>No profiles yet. Add yourself first, then family members.</p>
+          <Link className="btn primary" href="/people?new=1">Add profile</Link>
+        </div>
+      )}
     </div>
   );
 }

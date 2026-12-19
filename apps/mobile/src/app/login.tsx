@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { loginSchema } from '@trivitha/shared';
+import { explainLoginError, isEmail, loginSchema } from '@trivitha/shared';
 import { Button, ErrorText, Field, Muted, Title, s } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
@@ -18,12 +18,21 @@ export default function Login() {
     if (!parsed.success) return setError(parsed.error.issues[0].message);
     setBusy(true);
     setError('');
-    const { data, error } = await supabase.functions.invoke('login-with-username', { body: parsed.data });
-    if (error || !data?.session) {
-      setBusy(false);
-      return setError('Invalid login details');
+    const { identifier: id, password: pw } = parsed.data;
+    if (isEmail(id)) {
+      const { error } = await supabase.auth.signInWithPassword({ email: id, password: pw });
+      if (error) {
+        setBusy(false);
+        return setError(error.message === 'Email not confirmed' ? 'Confirm your email first, then log in' : 'Invalid login details');
+      }
+    } else {
+      const { data, error } = await supabase.functions.invoke('login-with-username', { body: parsed.data });
+      if (error || !data?.session) {
+        setBusy(false);
+        return setError(await explainLoginError(error));
+      }
+      await supabase.auth.setSession(data.session);
     }
-    await supabase.auth.setSession(data.session);
   }
 
   return (

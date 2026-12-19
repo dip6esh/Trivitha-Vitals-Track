@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GENDERS, RELATIONSHIPS, ageFromDob, initialOf, profileFromRow, profileSchema, profileToRow, type HealthProfile } from '@trivitha/shared';
 import { Button, Card, ErrorText, Field, Muted, Title } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { useProfiles } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
@@ -12,6 +13,7 @@ const empty = { fullName: '', dateOfBirth: '', gender: 'Female', relationship: '
 
 export default function People() {
   const { session } = useSession();
+  const { reload: refreshAll } = useProfiles();
   const [profiles, setProfiles] = useState<HealthProfile[]>([]);
   const [form, setForm] = useState<(typeof empty & { id?: string }) | null>(null);
   const [error, setError] = useState('');
@@ -19,7 +21,8 @@ export default function People() {
   const load = useCallback(async () => {
     const { data } = await supabase.from('health_profiles').select('*').order('created_at');
     setProfiles((data ?? []).map(profileFromRow));
-  }, []);
+    refreshAll();
+  }, [refreshAll]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function save() {

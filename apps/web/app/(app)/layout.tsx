@@ -1,6 +1,11 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ProfilePicker, TzCookie } from '@/components/client-bits';
+import { Icon } from '@/components/icons';
 import { Logo } from '@/components/logo';
 import { NavLinks } from '@/components/nav-links';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { getContext } from '@/lib/context';
 import { createClient } from '@/lib/supabase/server';
 
 async function signOut() {
@@ -11,19 +16,24 @@ async function signOut() {
 }
 
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect('/login');
-  const { data: account } = await supabase.from('accounts').select('username').eq('id', data.claims.sub).maybeSingle();
-
+  const { username, profiles, active } = await getContext();
   return (
     <div className="shell">
+      <TzCookie />
       <nav aria-label="Main">
         <Logo />
         <NavLinks />
       </nav>
       <header>
-        <span className="muted">{account?.username}</span>
+        <span className="hlogo"><Logo /></span>
+        {active && (
+          <span className="hpick">
+            <ProfilePicker profiles={profiles} activeId={active.id} />
+            <Link className="btn primary" href="/add"><Icon name="plus" />Add reading</Link>
+          </span>
+        )}
+        <span className="muted">{username}</span>
+        <ThemeToggle />
         <form action={signOut}><button className="quiet">Log out</button></form>
       </header>
       <main>{children}</main>

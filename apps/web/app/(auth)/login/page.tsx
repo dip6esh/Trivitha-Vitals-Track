@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { loginSchema } from '@trivitha/shared';
+import { explainLoginError, isEmail, loginSchema } from '@trivitha/shared';
 import { Logo } from '@/components/logo';
+import { PasswordField } from '@/components/password-field';
 import { createClient } from '@/lib/supabase/browser';
 
 export default function LoginPage() {
@@ -18,12 +19,22 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     const supabase = createClient();
-    const { data, error } = await supabase.functions.invoke('login-with-username', { body: parsed.data });
-    if (error || !data?.session) {
-      setBusy(false);
-      return setError('Invalid login details');
+    const { identifier, password } = parsed.data;
+    if (isEmail(identifier)) {
+      // Email login talks to Supabase directly and doesn't need the edge function.
+      const { error } = await supabase.auth.signInWithPassword({ email: identifier, password });
+      if (error) {
+        setBusy(false);
+        return setError(error.message === 'Email not confirmed' ? 'Confirm your email first, then log in' : 'Invalid login details');
+      }
+    } else {
+      const { data, error } = await supabase.functions.invoke('login-with-username', { body: parsed.data });
+      if (error || !data?.session) {
+        setBusy(false);
+        return setError(await explainLoginError(error));
+      }
+      await supabase.auth.setSession(data.session);
     }
-    await supabase.auth.setSession(data.session);
     router.replace('/people');
     router.refresh();
   }
@@ -34,7 +45,7 @@ export default function LoginPage() {
         <Logo />
         <h1>Health records, made simpler.</h1>
         <label>Email or username<input name="identifier" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        <PasswordField label="Password" name="password" autoComplete="current-password" />
         {error && <p role="alert" className="error">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
         <p className="muted">New here? <Link href="/register">Create an account</Link></p>

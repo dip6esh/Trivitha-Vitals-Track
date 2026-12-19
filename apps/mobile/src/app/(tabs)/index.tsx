@@ -1,5 +1,41 @@
-import { Placeholder } from '@/components/placeholder';
+import { useRouter } from 'expo-router';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ageFromDob } from '@trivitha/shared';
+import { Button, Muted, Title } from '@/components/ui';
+import { ProfileRail, ReadingRow, VitalList } from '@/components/vitals';
+import { useReadings } from '@/hooks/use-readings';
+import { useProfiles } from '@/lib/profiles';
+import { colors } from '@/lib/theme';
 
-export default function Screen() {
-  return <Placeholder title="Home" phase={3} />;
+export default function Home() {
+  const router = useRouter();
+  const { active, unit, tz } = useProfiles();
+  const { rows, reload } = useReadings();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+        {!active ? (
+          <View style={{ gap: 12 }}>
+            <Title>Welcome</Title>
+            <Muted>Add a profile first, then you can record readings.</Muted>
+            <Button title="Add profile" onPress={() => router.navigate('/people')} />
+          </View>
+        ) : (
+          <>
+            <ProfileRail />
+            <View>
+              <Title>{active.fullName}</Title>
+              <Muted>{`${active.relationship}, ${ageFromDob(active.dateOfBirth)} years${active.heightCm ? `, ${active.heightCm} cm` : ''}. ${rows.length} entries`}</Muted>
+            </View>
+            <Button title="Add reading" onPress={() => router.navigate('/add')} />
+            <VitalList rows={rows} unit={unit} tz={tz} />
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>Recent readings</Text>
+            {rows.slice(0, 4).map((r) => <ReadingRow key={r.id} r={r} unit={unit} tz={tz} withDate />)}
+            {rows.length === 0 && <Muted>No readings yet. Tap Add reading to record the first one.</Muted>}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
 }

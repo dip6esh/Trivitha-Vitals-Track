@@ -30,7 +30,7 @@ export async function saveProfile(formData: FormData) {
     : await supabase.from('health_profiles').insert({ ...row, owner_id: uid });
   if (error) return back(`${mode}&error=${encodeURIComponent('Could not save. Please try again.')}`);
 
-  revalidatePath('/people');
+  revalidatePath('/', 'layout');
   back('');
 }
 
@@ -38,13 +38,13 @@ export async function setArchived(formData: FormData) {
   const supabase = await createClient();
   const archive = formData.get('archive') === '1';
   await supabase.from('health_profiles').update({ archived_at: archive ? new Date().toISOString() : null }).eq('id', String(formData.get('id')));
-  revalidatePath('/people');
+  revalidatePath('/', 'layout');
   back('');
 }
 
 export async function deleteProfile(formData: FormData) {
   const supabase = await createClient();
   await supabase.from('health_profiles').delete().eq('id', String(formData.get('id')));
-  revalidatePath('/people');
+  revalidatePath('/', 'layout');
   back('');
 }

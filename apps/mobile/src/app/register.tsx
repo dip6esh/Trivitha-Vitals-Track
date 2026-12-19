@@ -33,7 +33,7 @@ export default function Register() {
           <Text style={{ fontSize: 19, fontWeight: '700', color: colors.ink }}>trivitha</Text>
           <Title>Create your account</Title>
           <Field label="Full name (optional)" value={f.fullName} onChangeText={set('fullName')} autoCapitalize="words" autoComplete="name" />
-          <Field label="Username" value={f.username} onChangeText={set('username')} autoComplete="username-new" />
+          <Field label="Username (letters, numbers, underscores)" value={f.username} onChangeText={set('username')} autoComplete="off" />
           <Field label="Email" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoComplete="email" />
           <Field label="Password" value={f.password} onChangeText={set('password')} secureTextEntry autoComplete="new-password" />
           {error ? <ErrorText>{error}</ErrorText> : null}

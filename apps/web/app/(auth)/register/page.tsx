@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { registerSchema } from '@trivitha/shared';
 import { Logo } from '@/components/logo';
+import { PasswordField } from '@/components/password-field';
 import { createClient } from '@/lib/supabase/browser';
 
 export default function RegisterPage() {
@@ -40,9 +41,9 @@ export default function RegisterPage() {
         <Logo />
         <h1>Create your account</h1>
         <label>Full name (optional)<input name="fullName" autoComplete="name" /></label>
-        <label>Username<input name="username" autoComplete="username" required /></label>
+        <label>Username<input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} required /><span className="muted">Letters, numbers and underscores, 3 to 24 characters. This is not your email.</span></label>
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+        <PasswordField label="Password" name="password" autoComplete="new-password" minLength={8} />
         {error && <p role="alert" className="error">{error}</p>}
         {notice && <p role="status" className="ok">{notice}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>

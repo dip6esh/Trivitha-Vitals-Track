@@ -7,7 +7,7 @@ export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9_]{3,24}$/, 'Use 3 to 24 letters, numbers or underscores');
+  .regex(/^[a-z0-9_]{3,24}$/, 'Username: 3 to 24 characters, using only letters, numbers and underscores (no spaces, dots, dashes or @)');
 
 export const registerSchema = z.object({
   username: usernameSchema,
@@ -15,6 +15,8 @@ export const registerSchema = z.object({
   password: z.string().min(8, 'Use at least 8 characters'),
   fullName: z.string().trim().max(80).optional(),
 });
+
+export const isEmail = (v: string) => v.includes('@');
 
 export const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Enter your email or username'),
@@ -72,3 +74,14 @@ export function ageFromDob(dob: string, now = new Date()): number {
 }
 
 export const initialOf = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
+
+// Turns a failed call to the login-with-username function into a message people can act on.
+export async function explainLoginError(error: unknown): Promise<string> {
+  const res = (error as { context?: Response } | null)?.context;
+  if (res && typeof res.json === 'function') {
+    const body = await res.json().catch(() => null);
+    if (body?.error === 'Invalid login details') return 'Invalid login details';
+  }
+  return 'Username login is unavailable right now. Log in with your email instead.';
+}
+export * from './readings';

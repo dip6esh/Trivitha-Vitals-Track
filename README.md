@@ -9,10 +9,14 @@ packages/shared Zod schemas, types and helpers used by both apps
 supabase/       migrations, rollbacks, and the login-with-username edge function
 ```
 
-## Phase 1 status
+## Status
 
-Done: registration, login with email or username, profiles (add, edit, archive, restore, delete), and the database access model.
-Not yet: profile photo upload (the column and private storage bucket exist), readings, dashboard, history, analytics, exports, sharing screens, reminders. Those screens show a "Planned for Phase N" page.
+Done: registration and login, profiles, readings (add, edit, delete, any number per day), the Home dashboard, and History with search, filters and day grouping, on web and mobile. Temperature can be shown in °C or °F (Settings on web).
+Not yet: profile photo upload, Trends charts page, PDF/CSV/Excel reports, family sharing screens, reminders. Those screens say "Planned for Phase N".
+
+Every reading is its own timestamped row. Temperature is stored in Celsius and converted for display. Missing values are empty in the database and shown as NA.
+
+**Updating an existing install:** run `npx supabase db push` to apply migration 003, then restart the apps. Roll back with `supabase/rollbacks/003_readings.down.sql`, which deletes all readings.
 
 ## One-time setup
 
@@ -24,10 +28,14 @@ Not yet: profile photo upload (the column and private storage bucket exist), rea
    npx supabase login
    npx supabase link --project-ref YOUR-PROJECT-REF
    npx supabase db push
-   npx supabase functions deploy login-with-username
+   npx supabase functions deploy login-with-username --no-verify-jwt
    ```
 4. In the Supabase dashboard, Authentication, URL Configuration: add your site URL and `trivitha://` as redirect URLs. Leave "Confirm email" on for production.
 5. Copy `apps/web/.env.example` to `apps/web/.env.local` and `apps/mobile/.env.example` to `apps/mobile/.env`, and fill in the project URL and publishable key. Never put the service role key in either app.
+
+## Login notes
+
+Logging in with an **email** goes straight to Supabase. Logging in with a **username** uses the `login-with-username` function, which must be deployed with `--no-verify-jwt`: the new publishable keys are not JWTs, so Supabase's default gateway check would reject every call. The function validates the password itself.
 
 ## Run
 
