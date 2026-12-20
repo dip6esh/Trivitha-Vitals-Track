@@ -27,7 +27,13 @@ export async function proxy(request: NextRequest) {
 
   if (!signedIn && !isPublic) return NextResponse.redirect(new URL('/login', request.url));
   if (signedIn && isPublic) return NextResponse.redirect(new URL('/people', request.url));
-  return response;
+  // Pass the verified user on to the page, so it does not have to check the token a second time.
+  const headers = new Headers(request.headers);
+  headers.delete('x-uid');
+  if (data?.claims) headers.set('x-uid', data.claims.sub);
+  const final = NextResponse.next({ request: { headers } });
+  response.cookies.getAll().forEach((c) => final.cookies.set(c));
+  return final;
 }
 
 export const config = {

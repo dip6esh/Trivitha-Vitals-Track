@@ -11,12 +11,17 @@ supabase/       migrations, rollbacks, and the login-with-username edge function
 
 ## Status
 
-Done: registration and login, profiles, readings (add, edit, delete, any number per day), the Home dashboard, and History with search, filters and day grouping, on web and mobile. Temperature can be shown in °C or °F (Settings on web).
-Not yet: profile photo upload, Trends charts page, PDF/CSV/Excel reports, family sharing screens, reminders. Those screens say "Planned for Phase N".
+Done on web and mobile: registration and login, profiles, readings (any number per day), the Home dashboard, History (search, filters, day grouping), Trends (each reading, daily, weekly, monthly, with a comparison to the previous period), and Reports.
 
-Every reading is its own timestamped row. Temperature is stored in Celsius and converted for display. Missing values are empty in the database and shown as NA.
+Reports export a PDF (summary, trend charts and every reading), an Excel file and a CSV. Missing values show as NA, units are in the column headings, and every reading is its own row. On web the PDF opens the print dialog (choose Save as PDF; paper size A4); on phones the file is made on the device and opened in the share sheet. All three exports use one shared report builder, so they match.
 
-**Updating an existing install:** run `npx supabase db push` to apply migration 003, then restart the apps. Roll back with `supabase/rollbacks/003_readings.down.sql`, which deletes all readings.
+Not yet: profile photo upload, family sharing screens, reminders. Those screens say "Planned for Phase N".
+
+Every reading is its own timestamped row. Temperature is stored in Celsius and converted for display.
+
+This release adds migration 004 (a faster access rule for readings, with the same visibility). Run `npx supabase db push`, then `npm install` and restart.
+
+**Speed:** `npm run web` is development mode and compiles each page the first time you open it, so clicks feel slow. Use `npm run web:prod` to see real speed. Pages also wait on your Supabase project, so create it in the region nearest you (Mumbai, `ap-south-1`, if you are in India).
 
 ## One-time setup
 

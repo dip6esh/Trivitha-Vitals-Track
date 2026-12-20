@@ -29,6 +29,7 @@ export default function Home() {
               <Muted>{`${active.relationship}, ${ageFromDob(active.dateOfBirth)} years${active.heightCm ? `, ${active.heightCm} cm` : ''}. ${rows.length} entries`}</Muted>
             </View>
             <Button title="Add reading" onPress={() => router.navigate('/add')} />
+            <Button title="View trends" kind="plain" onPress={() => router.navigate('/analytics')} />
             <VitalList rows={rows} unit={unit} tz={tz} />
             <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>Recent readings</Text>
             {rows.slice(0, 4).map((r) => <ReadingRow key={r.id} r={r} unit={unit} tz={tz} withDate />)}

@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const ITEMS = [
@@ -14,6 +14,11 @@ const ITEMS = [
   { href: '/settings', label: 'Settings', path: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6', wide: true },
 ];
 
+function Pending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="pending" aria-hidden="true" /> : null;
+}
+
 export function NavLinks() {
   const pathname = usePathname();
   return (
@@ -26,6 +31,7 @@ export function NavLinks() {
               <path d={i.path} />
             </svg>
             {i.label}
+            <Pending />
           </Link>
         );
       })}

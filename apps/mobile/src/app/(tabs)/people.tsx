@@ -9,7 +9,7 @@ import { useProfiles } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
 import { colors } from '@/lib/theme';
 
-const empty = { fullName: '', dateOfBirth: '', gender: 'Female', relationship: 'Self', height: '' };
+const empty = { fullName: '', dateOfBirth: '', gender: '', relationship: '', height: '' };
 
 export default function People() {
   const { session } = useSession();
@@ -27,6 +27,8 @@ export default function People() {
 
   async function save() {
     if (!form || !session) return;
+    if (!form.gender) return setError('Choose a gender');
+    if (!form.relationship) return setError('Choose a relationship');
     const parsed = profileSchema.safeParse({ fullName: form.fullName, dateOfBirth: form.dateOfBirth, gender: form.gender, relationship: form.relationship, heightCm: form.height.trim() === '' ? null : Number(form.height) });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
     const row = profileToRow(parsed.data);

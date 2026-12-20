@@ -1,15 +1,13 @@
 import Link from 'next/link';
-import { ageFromDob, groupByDay, readingFromRow, seriesOf } from '@trivitha/shared';
+import { ageFromDob, seriesOf } from '@trivitha/shared';
 import { ProfileRail } from '@/components/client-bits';
 import { NoProfile } from '@/components/no-profile';
 import { ReadingTable, TrendChart, VitalList } from '@/components/vitals';
-import { getContext } from '@/lib/context';
+import { getPageData } from '@/lib/context';
 
 export default async function Home() {
-  const { supabase, active, profiles, unit, tz } = await getContext();
+  const { active, profiles, unit, tz, rows } = await getPageData(500);
   if (!active) return <NoProfile />;
-  const { data, count } = await supabase.from('readings').select('*', { count: 'exact' }).eq('profile_id', active.id).order('recorded_at', { ascending: false }).limit(500);
-  const rows = (data ?? []).map(readingFromRow);
   const bp = seriesOf(rows, 'bp').slice(0, 30).reverse();
   const sugar = seriesOf(rows, 'sugar').slice(0, 30).reverse();
   const t = (iso: string) => new Date(iso).getTime();
@@ -20,7 +18,7 @@ export default async function Home() {
       <div className="row between">
         <div>
           <h1>{active.fullName}</h1>
-          <div className="muted">{active.relationship}, {ageFromDob(active.dateOfBirth)} years{active.heightCm ? `, ${active.heightCm} cm` : ''}. {count ?? 0} entries</div>
+          <div className="muted">{active.relationship}, {ageFromDob(active.dateOfBirth)} years{active.heightCm ? `, ${active.heightCm} cm` : ''}. {rows.length}{rows.length >= 500 ? '+' : ''} entries</div>
         </div>
         <Link className="btn primary mob" href="/add">Add reading</Link>
       </div>

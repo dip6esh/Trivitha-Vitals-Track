@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { VITALS, SUGAR_CONTEXTS, initialOf } from '@trivitha/shared';
+import { VITALS, SUGAR_CONTEXTS, initialOf, buildXlsx, reportCsv, reportFileName, reportHtml, reportSheet, SHEET_WIDTHS, type Report } from '@trivitha/shared';
 import { deleteReading, saveReading, selectProfile } from '@/app/(app)/actions';
 import { Icon } from './icons';
 
@@ -16,6 +16,14 @@ export function TzCookie() {
       router.refresh();
     }
   }, [router]);
+  return null;
+}
+
+/** Remembers the active profile in a cookie, so later pages can fetch its readings while the profile list loads. */
+export function ActiveCookie({ id }: { id: string | null }) {
+  useEffect(() => {
+    if (id && !document.cookie.split('; ').includes(`pid=${id}`)) document.cookie = `pid=${id}; path=/; max-age=31536000; samesite=lax`;
+  }, [id]);
   return null;
 }
 
@@ -170,5 +178,83 @@ export function ReadingForm({ profileId, profileName, unit, readingId, initial =
       {error && <p role="alert" className="error">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? 'Saving…' : readingId ? 'Save changes' : 'Save reading'}</button>
     </form>
+  );
+}
+
+const RANGE_OPTIONS: [string, string][] = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']];
+const GRANS: [string, string][] = [['each', 'Each reading'], ['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']];
+
+/** Date range (and, for Trends, the view and sugar context) kept in the page address. */
+export function ViewBar({ base, trends }: { base: '/analytics' | '/reports'; trends?: boolean }) {
+  const router = useRouter();
+  const sp = useSearchParams();
+  const range = sp.get('range') ?? '30d';
+  const gran = sp.get('gran') ?? 'each';
+  const set = (patch: Record<string, string>) => {
+    const p = new URLSearchParams(sp.toString());
+    Object.entries(patch).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)));
+    router.replace(`${base}?${p.toString()}`);
+  };
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="bar">
+        <label className="pick"><Icon name="cal" />
+          <select aria-label="Date range" value={range} onChange={(e) => set({ range: e.target.value, from: '', to: '' })}>
+            {RANGE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        {trends && (
+          <label className="pick"><Icon name="sugar" />
+            <select aria-label="Sugar context" value={sp.get('ctx') ?? ''} onChange={(e) => set({ ctx: e.target.value })}>
+              <option value="">All sugar readings</option>{SUGAR_CONTEXTS.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {range === 'custom' && (
+        <div className="two">
+          <label>From<input type="date" defaultValue={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} /></label>
+          <label>To<input type="date" defaultValue={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} /></label>
+        </div>
+      )}
+      {trends && (
+        <div className="row chips" role="group" aria-label="View">
+          {GRANS.map(([v, l]) => <button key={v} className={gran === v ? 'on' : ''} aria-pressed={gran === v} onClick={() => set({ gran: v === 'each' ? '' : v })}>{l}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function save(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function ExportButtons({ report }: { report: Report }) {
+  const empty = report.count === 0;
+  const pdf = () => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0';
+    f.srcdoc = reportHtml(report, { mode: 'print' });
+    f.onload = () => {
+      const title = document.title;
+      document.title = `Health report ${report.profile.fullName}`; // browsers use this as the suggested file name
+      f.contentWindow?.focus();
+      f.contentWindow?.print();
+      document.title = title;
+      setTimeout(() => f.remove(), 60_000);
+    };
+    document.body.append(f);
+  };
+  return (
+    <div className="exports">
+      <button className="btn" disabled={empty} onClick={pdf}><Icon name="down" />PDF</button>
+      <button className="btn" disabled={empty} onClick={() => save(reportFileName(report, 'xlsx'), buildXlsx('Readings', reportSheet(report), SHEET_WIDTHS) as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}><Icon name="down" />Excel</button>
+      <button className="btn" disabled={empty} onClick={() => save(reportFileName(report, 'csv'), reportCsv(report), 'text/csv;charset=utf-8')}><Icon name="down" />CSV</button>
+    </div>
   );
 }

@@ -42,7 +42,7 @@ export function VitalList({ rows, unit, tz }: { rows: Reading[]; unit: TempUnit;
 }
 
 type Line = { points: { t: number; v: number; tip?: string }[]; color: string };
-export function TrendChart({ title, unit, lines }: { title: string; unit: string; lines: Line[] }) {
+export function TrendChart({ title, unit, lines, footer }: { title: string; unit: string; lines: Line[]; footer?: string }) {
   const all = lines.flatMap((l) => l.points);
   if (!all.length) return null;
   const lo = Math.floor(Math.min(...all.map((p) => p.v)) - 3), hi = Math.ceil(Math.max(...all.map((p) => p.v)) + 3);
@@ -69,6 +69,7 @@ export function TrendChart({ title, unit, lines }: { title: string; unit: string
         <text x="294" y="128" textAnchor="end">{day(t1)}</text>
       </svg>
       <div className="muted">{countLabel(Math.max(...lines.map((l) => l.points.length)))}{lines.length > 1 ? '. Purple is systolic, green is diastolic' : ''}</div>
+      {footer && <div className="muted">{footer}</div>}
     </div>
   );
 }

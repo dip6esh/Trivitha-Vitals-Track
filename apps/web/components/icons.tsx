@@ -17,6 +17,7 @@ const PATHS = {
   filter: 'M4 5h16l-6 8v6l-4-2v-4z',
   sort: 'M8 4v16m-4-4l4 4 4-4M16 20V4m-4 4l4-4 4 4',
   x: 'M6 6l12 12M18 6L6 18',
+  down: 'M12 4v11m-5-5l5 5 5-5M5 20h14',
   people: 'M9 11a4 4 0 100-8 4 4 0 000 8zm-7 10c0-4 3-7 7-7s7 3 7 7M16 4a4 4 0 010 7m2 3c3 1 4 4 4 7',
 } as const;
 

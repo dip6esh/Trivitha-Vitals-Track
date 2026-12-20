@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Polyline } from 'react-native-svg';
-import { VITALS, dateTimeLabel, deltaOf, seriesOf, textOf, timeLabel, unitOf, valueOf, type Reading, type TempUnit, type VitalKey } from '@trivitha/shared';
+import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
+import { VITALS, type ChartSpec, dateTimeLabel, deltaOf, seriesOf, textOf, timeLabel, unitOf, valueOf, type Reading, type TempUnit, type VitalKey } from '@trivitha/shared';
 import { useProfiles } from '@/lib/profiles';
 import { colors } from '@/lib/theme';
 import { Muted } from './ui';
@@ -102,3 +102,34 @@ const s = StyleSheet.create({
   delta: { fontSize: 12, backgroundColor: colors.tint, color: colors.violetText, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
   icon: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
 });
+
+export function TrendChart({ spec, footer }: { spec: ChartSpec; footer?: string }) {
+  const all = spec.lines.flatMap((l) => l.points);
+  if (!all.length) return null;
+  const lo = Math.floor(Math.min(...all.map((p) => p.v)) - 3), hi = Math.ceil(Math.max(...all.map((p) => p.v)) + 3);
+  const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
+  const X = (t: number) => (t1 === t0 ? 162 : 30 + ((t - t0) / (t1 - t0)) * 264), Y = (v: number) => 110 - ((v - lo) / (hi - lo)) * 100;
+  const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return (
+    <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 16, gap: 4 }}>
+      <Text style={{ fontWeight: '700', color: colors.ink }}>{spec.title} <Text style={{ fontWeight: '400', color: colors.muted, fontSize: 13 }}>{spec.unit}</Text></Text>
+      <View style={{ aspectRatio: 300 / 130 }} accessible accessibilityLabel={`${spec.title} trend chart`}>
+        <Svg width="100%" height="100%" viewBox="0 0 300 130">
+          {[lo, Math.round((lo + hi) / 2), hi].map((v) => (
+            <G key={v}><Line x1={30} x2={294} y1={Y(v)} y2={Y(v)} stroke={colors.line} /><SvgText x={0} y={Y(v) + 3} fontSize={9} fill={colors.muted}>{String(v)}</SvgText></G>
+          ))}
+          {spec.lines.map((l) => (
+            <G key={l.name}>
+              <Polyline points={l.points.map((p) => `${X(p.t)},${Y(p.v)}`).join(' ')} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" />
+              {l.points.map((p, i) => <Circle key={i} cx={X(p.t)} cy={Y(p.v)} r={i === l.points.length - 1 ? 4 : 2} fill={l.color} />)}
+            </G>
+          ))}
+          <SvgText x={30} y={128} fontSize={9} fill={colors.muted}>{day(t0)}</SvgText>
+          <SvgText x={294} y={128} fontSize={9} fill={colors.muted} textAnchor="end">{day(t1)}</SvgText>
+        </Svg>
+      </View>
+      <Muted>{`${Math.max(...spec.lines.map((l) => l.points.length))} readings${spec.lines.length > 1 ? '. Purple is systolic, green is diastolic' : ''}`}</Muted>
+      {footer ? <Muted>{footer}</Muted> : null}
+    </View>
+  );
+}

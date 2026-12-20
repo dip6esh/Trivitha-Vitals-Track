@@ -85,3 +85,11 @@ tr.day{display:table-row}tr.day td{background:var(--tint);padding:8px}.scroll{ov
 @media(min-width:1200px){.vit{grid-template-columns:repeat(3,1fr)}.v:nth-last-child(-n+3){border:0}}
 
 .pick{gap:4px;padding-left:8px}.pick select{padding:8px 2px}
+.exports{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:420px}.exports .btn:disabled{opacity:.5;cursor:not-allowed}
+.preview{width:100%;height:min(80dvh,900px);border:1px solid var(--line);border-radius:14px;background:#fff}
+.chips{flex-wrap:nowrap;overflow-x:auto}.chips button{white-space:nowrap;border-color:transparent;background:none;color:var(--mut);border-radius:99px;padding:6px 14px;min-height:40px}.chips .on{background:var(--tint);color:var(--vt);font-weight:700}
+
+/* Instant click feedback while the next page loads */
+.shell nav a{position:relative}.shell nav a:has(.pending){color:var(--vt);background:var(--tint)}
+.pending{position:absolute;top:6px;right:22%;width:7px;height:7px;border-radius:50%;background:var(--v);animation:pulse .9s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}@media(min-width:900px){.pending{top:50%;right:12px;margin-top:-3px}}

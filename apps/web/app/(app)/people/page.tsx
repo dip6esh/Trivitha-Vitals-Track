@@ -39,8 +39,8 @@ export default async function PeoplePage({ searchParams }: PageProps<'/people'>)
           <div className="two">
             <label>Full name<input name="fullName" defaultValue={editing?.fullName} required /></label>
             <label>Date of birth<input name="dateOfBirth" type="date" defaultValue={editing?.dateOfBirth} required /></label>
-            <label>Gender<select name="gender" defaultValue={editing?.gender}>{GENDERS.map((g) => <option key={g}>{g}</option>)}</select></label>
-            <label>Relationship<select name="relationship" defaultValue={editing?.relationship}>{RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}</select></label>
+            <label>Gender<select name="gender" defaultValue={editing?.gender ?? ''} required><option value="" disabled>Select…</option>{GENDERS.map((g) => <option key={g}>{g}</option>)}</select></label>
+            <label>Relationship<select name="relationship" defaultValue={editing?.relationship ?? ''} required><option value="" disabled>Select…</option>{RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}</select></label>
             <label>Height (cm, optional)<input name="heightCm" type="number" step="0.1" min="1" max="299" defaultValue={editing?.heightCm ?? ''} /></label>
           </div>
           {error && <p role="alert" className="error">{error}</p>}

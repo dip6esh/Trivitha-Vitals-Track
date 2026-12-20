@@ -1,19 +1,17 @@
 import Link from 'next/link';
-import { filterReadings, groupByDay, readingFromRow, type RangeKey, type VitalKey } from '@trivitha/shared';
+import { filterReadings, groupByDay, type RangeKey, type VitalKey } from '@trivitha/shared';
 import { DeleteButton, FilterBar, ProfileRail } from '@/components/client-bits';
 import { Icon } from '@/components/icons';
 import { NoProfile } from '@/components/no-profile';
 import { Tip } from '@/components/tip';
 import { ReadingTable } from '@/components/vitals';
-import { getContext } from '@/lib/context';
+import { getPageData } from '@/lib/context';
 
 export default async function HistoryPage({ searchParams }: PageProps<'/history'>) {
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : '');
-  const { supabase, active, profiles, unit, tz } = await getContext();
+  const { active, profiles, unit, tz, rows: all } = await getPageData(1000);
   if (!active) return <NoProfile />;
-  const { data } = await supabase.from('readings').select('*').eq('profile_id', active.id).order('recorded_at', { ascending: false }).limit(1000);
-  const all = (data ?? []).map(readingFromRow);
   const asc = one('sort') === 'asc';
   const rows = filterReadings(all, { range: (one('range') || '30d') as RangeKey, from: one('from'), to: one('to'), vital: one('vital') as VitalKey | '', q: one('q'), asc }, tz, unit);
 

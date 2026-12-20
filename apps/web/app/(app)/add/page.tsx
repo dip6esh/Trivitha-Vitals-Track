@@ -1,16 +1,14 @@
-import { dateTimeLabel, localInput, readingFromRow, showTemp, textOf } from '@trivitha/shared';
+import { dateTimeLabel, localInput, showTemp, textOf } from '@trivitha/shared';
 import { ProfileRail, ReadingForm } from '@/components/client-bits';
 import { Tip } from '@/components/tip';
 import { NoProfile } from '@/components/no-profile';
-import { getContext } from '@/lib/context';
+import { getPageData } from '@/lib/context';
 
 export default async function AddPage({ searchParams }: PageProps<'/add'>) {
   const sp = await searchParams;
   const editId = typeof sp.edit === 'string' ? sp.edit : undefined;
-  const { supabase, active, profiles, unit, tz } = await getContext();
+  const { active, profiles, unit, tz, rows } = await getPageData(500);
   if (!active) return <NoProfile />;
-  const { data } = await supabase.from('readings').select('*').eq('profile_id', active.id).order('recorded_at', { ascending: false }).limit(50);
-  const rows = (data ?? []).map(readingFromRow);
   const editing = editId ? rows.find((r) => r.id === editId) : undefined;
   const s = (v: number | null) => (v == null ? '' : String(v));
   const initial = editing && {

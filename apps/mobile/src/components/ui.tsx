@@ -37,3 +37,12 @@ export const s = StyleSheet.create({
   muted: { fontSize: 13, color: colors.muted },
   error: { color: colors.bad, fontSize: 14 },
 });
+
+export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? colors.tint : 'transparent' }}>
+      <Text style={{ color: on ? colors.violetText : colors.muted, fontWeight: on ? '700' : '400' }}>{label}</Text>
+    </Pressable>
+  );
+}
+

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ProfilePicker, TzCookie } from '@/components/client-bits';
+import { ActiveCookie, ProfilePicker, TzCookie } from '@/components/client-bits';
 import { Icon } from '@/components/icons';
 import { Logo } from '@/components/logo';
 import { NavLinks } from '@/components/nav-links';
@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
   return (
     <div className="shell">
       <TzCookie />
+      <ActiveCookie id={active?.id ?? null} />
       <nav aria-label="Main">
         <Logo />
         <NavLinks />

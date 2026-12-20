@@ -85,3 +85,6 @@ export async function explainLoginError(error: unknown): Promise<string> {
   return 'Username login is unavailable right now. Log in with your email instead.';
 }
 export * from './readings';
+export * from './trends';
+export * from './xlsx';
+export * from './report';
