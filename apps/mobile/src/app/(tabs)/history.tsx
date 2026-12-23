@@ -5,7 +5,7 @@ import { Alert, Pressable, RefreshControl, SectionList, Text, TextInput, View } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { VITALS, countLabel, filterReadings, groupByDay, type RangeKey, type VitalKey } from '@trivitha/shared';
 import { Muted, Title } from '@/components/ui';
-import { ProfileRail, ReadingRow } from '@/components/vitals';
+import { Freshness, OutboxBanner, ProfileRail, ReadingRow } from '@/components/vitals';
 import { useReadings } from '@/hooks/use-readings';
 import { useProfiles } from '@/lib/profiles';
 import { supabase } from '@/lib/supabase';
@@ -24,7 +24,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 export default function History() {
   const router = useRouter();
   const { unit, tz } = useProfiles();
-  const { rows, reload } = useReadings();
+  const { rows, reload, status } = useReadings();
   const [range, setRange] = useState<RangeKey>('30d');
   const [vital, setVital] = useState<VitalKey | ''>('');
   const [q, setQ] = useState('');
@@ -49,6 +49,7 @@ export default function History() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}
         ListHeaderComponent={
           <View style={{ gap: 12, marginBottom: 8 }}>
+            <OutboxBanner />
             <ProfileRail />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Title>History</Title>
@@ -62,6 +63,7 @@ export default function History() {
               <Chip label="All vitals" on={vital === ''} onPress={() => setVital('')} />
               {VITALS.map((v) => <Chip key={v.key} label={v.short} on={vital === v.key} onPress={() => setVital(v.key)} />)}
             </View>
+            <Freshness status={status} />
             <Muted>{`${filtered.length} shown, ${asc ? 'oldest' : 'newest'} first`}</Muted>
           </View>
         }

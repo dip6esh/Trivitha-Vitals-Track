@@ -1,40 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { VITALS, SUGAR_CONTEXTS, initialOf, buildXlsx, reportCsv, reportFileName, reportHtml, reportSheet, SHEET_WIDTHS, type Report } from '@trivitha/shared';
-import { deleteReading, saveReading, selectProfile } from '@/app/(app)/actions';
+import { useRef, useState } from 'react';
+import { VITALS, SUGAR_CONTEXTS, initialOf, parseReadingForm, type Reading, buildXlsx, reportCsv, reportFileName, reportHtml, reportSheet, SHEET_WIDTHS, type Report } from '@trivitha/shared';
+import { useActions, useAppData } from '@/lib/data';
 import { Icon } from './icons';
-
-/** Remembers the person's time zone so dates show correctly on the server. */
-export function TzCookie() {
-  const router = useRouter();
-  useEffect(() => {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && !document.cookie.split('; ').includes(`tz=${tz}`)) {
-      document.cookie = `tz=${tz}; path=/; max-age=31536000; samesite=lax`;
-      router.refresh();
-    }
-  }, [router]);
-  return null;
-}
-
-/** Remembers the active profile in a cookie, so later pages can fetch its readings while the profile list loads. */
-export function ActiveCookie({ id }: { id: string | null }) {
-  useEffect(() => {
-    if (id && !document.cookie.split('; ').includes(`pid=${id}`)) document.cookie = `pid=${id}; path=/; max-age=31536000; samesite=lax`;
-  }, [id]);
-  return null;
-}
 
 type P = { id: string; fullName: string };
 export function ProfilePicker({ profiles, activeId }: { profiles: P[]; activeId: string }) {
-  const router = useRouter();
-  const [, start] = useTransition();
+  const { setActive } = useAppData();
   return (
     <label className="pick">
       <Icon name="people" />
-      <select value={activeId} aria-label="Profile" onChange={(e) => start(async () => { await selectProfile(e.target.value); router.refresh(); })}>
+      <select value={activeId} aria-label="Profile" onChange={(e) => setActive(e.target.value)}>
         {profiles.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
       </select>
     </label>
@@ -42,12 +20,11 @@ export function ProfilePicker({ profiles, activeId }: { profiles: P[]; activeId:
 }
 
 export function ProfileRail({ profiles, activeId }: { profiles: P[]; activeId: string }) {
-  const router = useRouter();
-  const [, start] = useTransition();
+  const { setActive } = useAppData();
   return (
     <div className="rail">
       {profiles.map((p) => (
-        <button key={p.id} aria-pressed={p.id === activeId} className={p.id === activeId ? 'on' : ''} onClick={() => start(async () => { await selectProfile(p.id); router.refresh(); })}>
+        <button key={p.id} aria-pressed={p.id === activeId} className={p.id === activeId ? 'on' : ''} onClick={() => setActive(p.id)}>
           <span className="av">{initialOf(p.fullName)}</span>{p.fullName.split(' ')[0]}
         </button>
       ))}
@@ -56,12 +33,12 @@ export function ProfileRail({ profiles, activeId }: { profiles: P[]; activeId: s
   );
 }
 
-export function DeleteButton({ id }: { id: string }) {
-  const router = useRouter();
+export function DeleteButton({ r }: { r: Reading }) {
+  const { deleteReading } = useActions();
   const [sure, setSure] = useState(false);
-  const [busy, start] = useTransition();
+  const [busy, setBusy] = useState(false);
   if (!sure) return <button className="ib" aria-label="Delete reading" title="Delete reading" onClick={() => setSure(true)}><Icon name="del" /></button>;
-  return <button className="danger" disabled={busy} onClick={() => start(async () => { await deleteReading(id); router.refresh(); })}>{busy ? 'Deleting…' : 'Confirm delete'}</button>;
+  return <button className="danger" disabled={busy} onClick={async () => { setBusy(true); const ok = await deleteReading(r); if (!ok) { setBusy(false); setSure(false); } }}>{busy ? 'Deleting…' : 'Confirm delete'}</button>;
 }
 
 export function FilterBar({ q: q0 = '' }: { q?: string }) {
@@ -111,7 +88,8 @@ export function ReadingForm({ profileId, profileName, unit, readingId, initial =
   const ref = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<false | 'saved' | 'queued'>(false);
+  const { saveReading } = useActions();
   const [ctx, setCtx] = useState(initial.sugarContext ?? '');
   const [open, setOpen] = useState({ weight: !!initial.weight, when: !!initial.when, note: !!initial.note });
   const toggle = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: !o[k] }));
@@ -119,25 +97,27 @@ export function ReadingForm({ profileId, profileName, unit, readingId, initial =
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const when = (fd.get('when') as string) || '';
-    fd.set('recordedAt', when ? new Date(when).toISOString() : '');
-    fd.set('sugarContext', ctx);
-    fd.set('profileId', profileId);
-    if (readingId) fd.set('id', readingId);
+    const get = (k: string) => (fd.get(k) as string | null) ?? '';
+    const when = get('when');
+    const parsed = parseReadingForm(
+      { systolic: get('systolic'), diastolic: get('diastolic'), sugar: get('sugar'), sugarContext: ctx, spo2: get('spo2'), pulse: get('pulse'), temperature: get('temperature'), weight: get('weight'), note: get('note'), recordedAt: when ? new Date(when).toISOString() : '' },
+      unit,
+    );
+    if (!parsed.ok) return setError(parsed.error);
     setBusy(true);
-    const res = await saveReading(fd);
+    const res = await saveReading(profileId, parsed.data, readingId);
     setBusy(false);
-    if (res.error) return setError(res.error);
+    if (res.status === 'error') return setError(res.message ?? 'Could not save');
     setError('');
-    router.refresh();
     if (readingId) router.push('/history');
-    else setSaved(true);
+    else setSaved(res.status);
   }
 
   if (saved) {
     return (
       <div className="card stack" role="status">
-        <h2>Reading saved for {profileName}</h2>
+        <h2>{saved === 'queued' ? 'Kept on this device, not saved yet' : `Reading saved for ${profileName}`}</h2>
+        {saved === 'queued' && <p className="muted">You appear to be offline. The reading will be sent to your account automatically when the connection is back.</p>}
         <div className="two">
           <button className="primary" onClick={() => { ref.current?.reset(); setCtx(''); setOpen({ weight: false, when: false, note: false }); setSaved(false); }}>Add another reading</button>
           <Link className="btn" href="/history">View history</Link>

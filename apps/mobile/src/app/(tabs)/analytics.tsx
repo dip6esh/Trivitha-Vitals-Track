@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { aggregate, chartSpecs, filterReadings, trendFooter, type Gran, type RangeKey } from '@trivitha/shared';
 import { Chip, Muted, Title } from '@/components/ui';
-import { ProfileRail, TrendChart } from '@/components/vitals';
+import { Freshness, ProfileRail, TrendChart } from '@/components/vitals';
 import { useReadings } from '@/hooks/use-readings';
 import { useProfiles } from '@/lib/profiles';
 import { colors } from '@/lib/theme';
@@ -14,7 +14,7 @@ const DAYS: Partial<Record<RangeKey, number>> = { '7d': 7, '30d': 30 };
 
 export default function Trends() {
   const { active, unit, tz } = useProfiles();
-  const { rows, reload } = useReadings();
+  const { rows, reload, status } = useReadings();
   const [range, setRange] = useState<RangeKey>('30d');
   const [gran, setGran] = useState<Gran>('each');
   const view = useMemo(() => {
@@ -29,6 +29,7 @@ export default function Trends() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
         <ProfileRail />
         <Title>Trends</Title>
+        <Freshness status={status} />
         {!active ? <Muted>Add a profile first, then you can record readings.</Muted> : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{RANGES.map(([k, l]) => <Chip key={k} label={l} on={range === k} onPress={() => setRange(k)} />)}</View>

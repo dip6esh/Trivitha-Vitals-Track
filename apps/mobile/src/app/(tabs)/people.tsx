@@ -12,8 +12,8 @@ import { colors } from '@/lib/theme';
 const empty = { fullName: '', dateOfBirth: '', gender: '', relationship: '', height: '' };
 
 export default function People() {
-  const { session } = useSession();
-  const { reload: refreshAll } = useProfiles();
+  const { session, signOut } = useSession();
+  const { reload: refreshAll, outbox } = useProfiles();
   const [profiles, setProfiles] = useState<HealthProfile[]>([]);
   const [form, setForm] = useState<(typeof empty & { id?: string }) | null>(null);
   const [error, setError] = useState('');
@@ -87,6 +87,14 @@ export default function People() {
             )}
           </View>
         }
+        ListFooterComponent={form ? undefined : (
+          <View style={{ gap: 10, marginTop: 24 }}>
+            <Muted>To open quickly, Trivitha keeps the last data you viewed on this phone for up to 7 days. It is removed when you log out.</Muted>
+            <Button title="Log out" kind="plain" onPress={() => (outbox.length
+              ? Alert.alert('Log out with unsent readings?', `${outbox.length} reading(s) are not saved to your account yet. Logging out deletes them.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: signOut }])
+              : signOut())} />
+          </View>
+        )}
         ListEmptyComponent={form ? undefined : <Muted>No profiles yet. Add yourself first, then family members.</Muted>}
         renderItem={({ item: p }) => (
           <Card>

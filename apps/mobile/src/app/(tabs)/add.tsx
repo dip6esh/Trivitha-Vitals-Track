@@ -7,7 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SUGAR_CONTEXTS, dateTimeLabel, parseReadingForm, readingFromRow, readingToRow, showTemp, type ReadingForm } from '@trivitha/shared';
 import { Button, ErrorText, Muted, Title } from '@/components/ui';
 import { ICONS, ProfileRail } from '@/components/vitals';
+import * as Crypto from 'expo-crypto';
+import { readCache, writeCache, isNetworkError } from '@/lib/cache';
 import { useProfiles } from '@/lib/profiles';
+import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
@@ -17,14 +20,15 @@ const blank: F = { systolic: '', diastolic: '', sugar: '', spo2: '', pulse: '', 
 export default function AddReading() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { active, unit, tz } = useProfiles();
+  const { active, unit, tz, queue } = useProfiles();
+  const { session } = useSession();
   const [f, setF] = useState<F>(blank);
   const [ctx, setCtx] = useState('');
   const [when, setWhen] = useState<Date | null>(null);
   const [open, setOpen] = useState({ weight: false, when: false, note: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<false | 'saved' | 'queued'>(false);
 
   const reset = useCallback(() => { setF(blank); setCtx(''); setWhen(null); setOpen({ weight: false, when: false, note: false }); setError(''); setSaved(false); }, []);
   useFocusEffect(useCallback(() => {
@@ -55,11 +59,23 @@ export default function AddReading() {
     if (!parsed.ok) return setError(parsed.error);
     setBusy(true);
     const row = readingToRow(parsed.data);
-    const { error: e } = id ? await supabase.from('readings').update(row).eq('id', id) : await supabase.from('readings').insert({ ...row, profile_id: active.id });
+    if (id) {
+      const { error: e } = await supabase.from('readings').update(row).eq('id', id);
+      setBusy(false);
+      if (e) return setError(isNetworkError(e) ? 'You appear to be offline. Editing needs a connection, so your changes were not saved.' : 'Could not save. Your entries are kept, so please try again.');
+      setError(''); router.setParams({ id: '' }); router.navigate('/history');
+      return;
+    }
+    const newId = Crypto.randomUUID(); // the same id on every retry, so a retry can never create a duplicate
+    const { data, error: e } = await supabase.from('readings').insert({ id: newId, profile_id: active.id, ...row }).select().single();
     setBusy(false);
-    if (e) return setError('Could not save. Your entries are kept, so please try again.');
-    setError('');
-    if (id) { router.setParams({ id: '' }); router.navigate('/history'); } else setSaved(true);
+    if (e && isNetworkError(e)) { queue({ id: newId, profileId: active.id, values: parsed.data, queuedAt: Date.now() }); setError(''); return setSaved('queued'); }
+    if (e || !data) return setError('Could not save. Your entries are kept, so please try again.');
+    if (session) { // show it in History straight away
+      const c = await readCache<unknown[]>(session.user.id, `readings:${active.id}`);
+      writeCache(session.user.id, `readings:${active.id}`, [data, ...(c?.data ?? [])]);
+    }
+    setError(''); setSaved('saved');
   }
 
   const num = (k: keyof F, label: string, unitText: string, icon: keyof typeof ICONS, extra?: object) => (
@@ -84,7 +100,8 @@ export default function AddReading() {
           <Title>{id ? 'Edit reading' : 'Add reading'}</Title>
           {!active ? <Muted>Add a profile first, then you can record readings.</Muted> : saved ? (
             <View style={{ gap: 12 }} accessibilityRole="alert">
-              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{`Reading saved for ${active.fullName}`}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{saved === 'queued' ? 'Kept on this phone, not saved yet' : `Reading saved for ${active.fullName}`}</Text>
+              {saved === 'queued' && <Muted>You appear to be offline. It will be sent to your account automatically when you are back online.</Muted>}
               <Button title="Add another reading" onPress={reset} />
               <Button title="View history" kind="plain" onPress={() => router.navigate('/history')} />
             </View>

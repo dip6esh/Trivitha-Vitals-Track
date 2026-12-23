@@ -133,3 +133,27 @@ export function TrendChart({ spec, footer }: { spec: ChartSpec; footer?: string 
     </View>
   );
 }
+
+/** "Updated 2:14 pm", "Updating…" or "Offline. Showing data from…", so old data is never mistaken for new. */
+export function Freshness({ status }: { status: { updatedAt: number; fetching: boolean; failed: boolean } }) {
+  const { tz } = useProfiles();
+  if (!status.updatedAt) return status.failed ? <Text style={{ color: colors.bad, fontSize: 12 }}>Could not load. Check your connection.</Text> : null;
+  const when = dateTimeLabel(new Date(status.updatedAt).toISOString(), tz);
+  if (status.failed) return <Text style={{ color: colors.bad, fontSize: 12 }} accessibilityRole="alert">{`Offline. Showing data from ${when}`}</Text>;
+  return <Text style={{ color: colors.muted, fontSize: 12 }}>{status.fetching ? 'Updating…' : `Updated ${when}`}</Text>;
+}
+
+export function OutboxBanner() {
+  const { outbox, retryOutbox, discardPending } = useProfiles();
+  if (!outbox.length) return null;
+  return (
+    <View accessibilityRole="alert" style={{ borderWidth: 1, borderColor: colors.bad, borderRadius: 14, padding: 14, gap: 8, backgroundColor: colors.card }}>
+      <Text style={{ fontWeight: '700', color: colors.ink }}>{outbox.length === 1 ? '1 reading is not saved yet' : `${outbox.length} readings are not saved yet`}</Text>
+      <Muted>They are kept on this phone and sent automatically when you are back online.</Muted>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable accessibilityRole="button" onPress={retryOutbox} style={s.icon}><Text>Send</Text></Pressable>
+        {outbox.length === 1 && <Pressable accessibilityRole="button" onPress={() => discardPending(outbox[0].id)} style={s.icon}><Text>Discard</Text></Pressable>}
+      </View>
+    </View>
+  );
+}

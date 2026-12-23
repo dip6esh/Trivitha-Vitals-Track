@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ageFromDob } from '@trivitha/shared';
 import { Button, Muted, Title } from '@/components/ui';
-import { ProfileRail, ReadingRow, VitalList } from '@/components/vitals';
+import { Freshness, OutboxBanner, ProfileRail, ReadingRow, VitalList } from '@/components/vitals';
 import { useReadings } from '@/hooks/use-readings';
 import { useProfiles } from '@/lib/profiles';
 import { colors } from '@/lib/theme';
@@ -11,7 +11,7 @@ import { colors } from '@/lib/theme';
 export default function Home() {
   const router = useRouter();
   const { active, unit, tz } = useProfiles();
-  const { rows, reload } = useReadings();
+  const { rows, reload, status } = useReadings();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
@@ -23,11 +23,13 @@ export default function Home() {
           </View>
         ) : (
           <>
+            <OutboxBanner />
             <ProfileRail />
             <View>
               <Title>{active.fullName}</Title>
               <Muted>{`${active.relationship}, ${ageFromDob(active.dateOfBirth)} years${active.heightCm ? `, ${active.heightCm} cm` : ''}. ${rows.length} entries`}</Muted>
             </View>
+            <Freshness status={status} />
             <Button title="Add reading" onPress={() => router.navigate('/add')} />
             <Button title="View trends" kind="plain" onPress={() => router.navigate('/analytics')} />
             <VitalList rows={rows} unit={unit} tz={tz} />

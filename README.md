@@ -11,32 +11,47 @@ supabase/       migrations, rollbacks, and the login-with-username edge function
 
 ## Status
 
-Done on web and mobile: registration and login, profiles, readings (any number per day), the Home dashboard, History (search, filters, day grouping), Trends (each reading, daily, weekly, monthly, with a comparison to the previous period), and Reports.
-
-Reports export a PDF (summary, trend charts and every reading), an Excel file and a CSV. Missing values show as NA, units are in the column headings, and every reading is its own row. On web the PDF opens the print dialog (choose Save as PDF; paper size A4); on phones the file is made on the device and opened in the share sheet. All three exports use one shared report builder, so they match.
+Done on web and mobile: registration and login, profiles, readings (any number per day, even offline), the Home dashboard, History (search, filters, day grouping), Trends, and Reports (PDF, Excel, CSV).
 
 Not yet: profile photo upload, family sharing screens, reminders. Those screens say "Planned for Phase N".
 
 Every reading is its own timestamped row. Temperature is stored in Celsius and converted for display.
 
-This release adds migration 004 (a faster access rule for readings, with the same visibility). Run `npx supabase db push`, then `npm install` and restart.
+## Fast opening, and what is kept on the device
 
-**Speed:** `npm run web` is development mode and compiles each page the first time you open it, so clicks feel slow. Use `npm run web:prod` to see real speed. Pages also wait on your Supabase project, so create it in the region nearest you (Mumbai, `ap-south-1`, if you are in India).
+The web app's screens are static and read from a copy of your data kept in the browser (IndexedDB), then refresh in the background. The phone app does the same with AsyncStorage. Opening is instant after the first visit on a device.
 
-## One-time setup
+- Each screen shows "Updated 2:14 pm", "Updating…" or "Offline. Showing data from…", so old data is never mistaken for new.
+- The copy belongs to one signed-in user, expires after 7 days, and is deleted on log out. Settings has "Clear saved data on this device".
+- A reading saved while offline is kept in a visible "not saved yet" list and sent automatically. Each reading has its own id, so a retry can never create a duplicate.
+- Editing or deleting needs a connection and says so. It is never silently queued.
+- If a session ends by itself, unsent readings are kept for when you log in again. Logging out yourself asks first and then removes everything.
+- Anyone with access to an unlocked device can see what is saved on it. Use a screen lock, and log out on shared computers.
 
-1. Create a project at supabase.com.
-2. Install dependencies: `npm install`
-3. Link and push the database (needs Node 20+):
+## Deploying for speed (web)
+
+1. Create the Supabase project in the region nearest your users (Mumbai, `ap-south-1`, for India).
+2. Deploy `apps/web` on Vercel: set Root Directory to `apps/web` (Include source files outside of the Root Directory: on). `apps/web/vercel.json` already sets the region to Mumbai (`bom1`).
+3. Add the two `NEXT_PUBLIC_SUPABASE_*` variables in the Vercel project settings.
+4. In Supabase, Authentication, URL Configuration, add your Vercel address as the site URL.
+
+Locally, `npm run web` is development mode and compiles on first visit. Use `npm run web:prod` to feel the real speed.
+
+## One-time setup (project ref: `ybsaihklioaviacjdwhx`)
+
+The two `.env` files are already filled in with this project's URL and publishable key (`apps/web/.env.local` and `apps/mobile/.env`). They are git-ignored. Only the publishable key belongs in them, never the secret or service role key.
+
+1. Install: `npm install`
+2. Set up the database (needs Node 20+). Run these from this folder:
    ```
-   npx supabase init
+   npx supabase init            # only if there is no supabase/config file yet
    npx supabase login
-   npx supabase link --project-ref YOUR-PROJECT-REF
-   npx supabase db push
+   npx supabase link --project-ref ybsaihklioaviacjdwhx
+   npx supabase db push         # applies migrations 001 to 004
    npx supabase functions deploy login-with-username --no-verify-jwt
    ```
-4. In the Supabase dashboard, Authentication, URL Configuration: add your site URL and `trivitha://` as redirect URLs. Leave "Confirm email" on for production.
-5. Copy `apps/web/.env.example` to `apps/web/.env.local` and `apps/mobile/.env.example` to `apps/mobile/.env`, and fill in the project URL and publishable key. Never put the service role key in either app.
+3. In the Supabase dashboard, Authentication, URL Configuration: add your site URL (for example `http://localhost:3000` while testing) and `trivitha://` as redirect URLs. While testing you can turn off "Confirm email" under Authentication, Sign In / Providers, Email. Turn it back on before real users arrive.
+4. Check the project's region under Project Settings, General. For users in India, Mumbai (`ap-south-1`) is fastest.
 
 ## Login notes
 
