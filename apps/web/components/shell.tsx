@@ -35,6 +35,17 @@ export function Freshness({ q }: { q: { isFetching: boolean; isError: boolean; d
   return <span className="fresh" role="status">{q.isFetching ? 'Updating…' : `Updated ${when}`}</span>;
 }
 
+function InviteBanner() {
+  const { incoming } = useAppData();
+  if (!incoming.length) return null;
+  return (
+    <div className="card banner info" role="status">
+      <b>{incoming.length === 1 ? `${incoming[0].invitedByName} invited you to ${incoming[0].profileName ?? 'all their profiles'}` : `You have ${incoming.length} invitations`}</b>
+      <div className="row"><Link className="btn primary" href="/sharing">Review invitation{incoming.length > 1 ? 's' : ''}</Link></div>
+    </div>
+  );
+}
+
 function OutboxBanner() {
   const { outbox, retryOutbox, discardPending, active } = useAppData();
   const [busy, setBusy] = useState(false);
@@ -62,14 +73,14 @@ function LogOut() {
 }
 
 function Header() {
-  const { username, profiles, active } = useAppData();
+  const { username, profiles, active, canWriteActive } = useAppData();
   return (
     <header>
       <span className="hlogo"><Logo /></span>
       {active && (
         <span className="hpick">
           <ProfilePicker profiles={profiles} activeId={active.id} />
-          <Link className="btn primary" href="/add"><Icon name="plus" />Add reading</Link>
+          {canWriteActive && <Link className="btn primary" href="/add"><Icon name="plus" />Add reading</Link>}
         </span>
       )}
       <span className="muted">{username}</span>
@@ -89,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {uid ? (
         <DataProvider uid={uid}>
           <Header />
-          <main><OutboxBanner />{children}</main>
+          <main><InviteBanner /><OutboxBanner />{children}</main>
         </DataProvider>
       ) : (
         <><header><span className="hlogo"><Logo /></span></header><main><Skeleton /></main></>

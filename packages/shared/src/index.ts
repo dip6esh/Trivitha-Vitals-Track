@@ -88,3 +88,4 @@ export * from './readings';
 export * from './trends';
 export * from './xlsx';
 export * from './report';
+export * from './sharing';

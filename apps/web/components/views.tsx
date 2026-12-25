@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
-  GENDERS, RELATIONSHIPS, aggregate, ageFromDob, buildReport, chartSpecs, dateTimeLabel, filterReadings, groupByDay, initialOf, localInput, periodLabel, profileSchema,
+  GENDERS, RELATIONSHIPS, SHARE_ROLES, inviteSchema, type AccessEntry, type ShareRole, aggregate, ageFromDob, buildReport, chartSpecs, dateTimeLabel, filterReadings, groupByDay, initialOf, localInput, periodLabel, profileSchema,
   reportHtml, seriesOf, showTemp, textOf, trendFooter, type Gran, type RangeKey, type VitalKey,
 } from '@trivitha/shared';
 import { DeleteButton, ExportButtons, FilterBar, ProfileRail, ReadingForm, ViewBar } from './client-bits';
@@ -12,7 +12,7 @@ import { NoProfile } from './no-profile';
 import { Freshness, Skeleton } from './shell';
 import { Tip } from './tip';
 import { ReadingTable, TrendChart, VitalList } from './vitals';
-import { useActions, useAppData, useReadings, wipeLocalData } from '@/lib/data';
+import { useActions, useAppData, useReadings, useSharing, useSharingActions } from '@/lib/data';
 
 /** Shared start of every data screen: wait for data, handle "no profile yet". */
 function useScreen() {
@@ -40,7 +40,7 @@ export function HomeView() {
           <div className="muted">{active.relationship}, {ageFromDob(active.dateOfBirth)} years{active.heightCm ? `, ${active.heightCm} cm` : ''}. {rows.length}{rows.length >= 1000 ? '+' : ''} entries</div>
           <Freshness q={d.q} />
         </div>
-        <Link className="btn primary mob" href="/add">Add reading</Link>
+        {d.canWriteActive && <Link className="btn primary mob" href="/add">Add reading</Link>}
       </div>
       <VitalList rows={rows} unit={unit} tz={tz} />
       <div className="grid">
@@ -64,6 +64,15 @@ export function AddView() {
   if (!d.active) return <NoProfile />;
   if (d.loading) return <Skeleton />;
   const { active, rows, unit, tz } = d;
+  if (!d.canWriteActive) {
+    return (
+      <div className="stack">
+        <Rail d={d} />
+        <h1>Add reading</h1>
+        <div className="card"><p>You have view-only access to {active.fullName}.{d.sharedBy[active.id] ? ` Ask ${d.sharedBy[active.id]} for Editor access if you need to add readings.` : ''}</p></div>
+      </div>
+    );
+  }
   const editing = editId ? rows.find((r) => r.id === editId) : undefined;
   const s = (v: number | null) => (v == null ? '' : String(v));
   const initial = editing && {
@@ -115,7 +124,7 @@ export function HistoryView() {
       <FilterBar q={one('q')} />
       <ReadingTable
         groups={groupByDay(rows, d.tz)} unit={d.unit} tz={d.tz}
-        actions={(r) => (<><Link className="ib" href={`/add?edit=${r.id}`} aria-label="Edit reading" title="Edit reading"><Icon name="edit" /></Link><DeleteButton r={r} /></>)}
+        actions={!d.canWriteActive ? undefined : (r) => (<><Link className="ib" href={`/add?edit=${r.id}`} aria-label="Edit reading" title="Edit reading"><Icon name="edit" /></Link><DeleteButton r={r} /></>)}
       />
     </div>
   );
@@ -180,7 +189,7 @@ export function ReportsView() {
 }
 
 export function PeopleView() {
-  const { ready, allProfiles, active, setActive } = useAppData();
+  const { ready, allProfiles, active, setActive, roles, sharedBy } = useAppData();
   const { saveProfile, setArchived, deleteProfile } = useActions();
   const [mode, setMode] = useState<'none' | 'new' | string>('none');
   const [confirm, setConfirm] = useState('');
@@ -226,7 +235,7 @@ export function PeopleView() {
         </form>
       )}
       <div className="grid">
-        {allProfiles.map((p) => (
+        {allProfiles.map((p) => { const own = (roles[p.id] ?? 'owner') === 'owner'; return (
           <div key={p.id} className={`card person ${p.archivedAt ? 'off' : ''}`}>
             <Link className="open" href="/" onClick={() => setActive(p.id)}>
               <span className="av">{initialOf(p.fullName)}</span>
@@ -237,17 +246,17 @@ export function PeopleView() {
               </span>
             </Link>
             <div className="row between foot">
-              <span />
-              <span className="row">
+              <span className="muted">{own ? '' : `Shared by ${sharedBy[p.id] ?? 'someone'}, ${roles[p.id]}`}</span>
+              {own && <span className="row">
                 <button className="ib" aria-label="Edit profile" title="Edit profile" onClick={() => { setMode(p.id); setError(''); }}><Icon name="edit" /></button>
                 <button className="ib" aria-label={p.archivedAt ? 'Restore profile' : 'Archive profile'} title={p.archivedAt ? 'Restore profile' : 'Archive profile'} onClick={() => setArchived(p.id, !p.archivedAt)}><Icon name="arch" /></button>
                 {confirm === p.id
                   ? <button className="danger" onClick={async () => { await deleteProfile(p.id); setConfirm(''); }}>Confirm delete with all readings</button>
                   : <button className="ib" aria-label="Delete profile" title="Delete profile" onClick={() => setConfirm(p.id)}><Icon name="del" /></button>}
-              </span>
+              </span>}
             </div>
           </div>
-        ))}
+        ); })}
       </div>
       {allProfiles.length === 0 && !showForm && (
         <div className="empty"><Icon name="people" /><p>No profiles yet. Add yourself first, then family members.</p><button className="primary" onClick={() => setMode('new')}>Add profile</button></div>
@@ -276,6 +285,131 @@ export function SettingsView() {
         {msg && <p role="status" className="ok">{msg}</p>}
       </div>
       <div className="card"><span className="muted">Signed in as</span><br /><b>{username}</b></div>
+    </div>
+  );
+}
+
+const roleLabel = (r: ShareRole) => SHARE_ROLES.find((x) => x.value === r)!.label;
+
+export function SharingView() {
+  const d = useAppData();
+  const q = useSharing();
+  const act = useSharingActions();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [busy, setBusy] = useState('');
+  const [confirm, setConfirm] = useState('');
+  if (!d.ready) return <Skeleton />;
+  const owned = d.allProfiles.filter((p) => p.ownerId === d.uid && !p.archivedAt);
+  const nameOf = (id: string | null) => d.allProfiles.find((p) => p.id === id)?.fullName ?? 'A profile';
+  const scope = (a: AccessEntry) => (a.kind === 'workspace' ? 'All my profiles' : nameOf(a.profileId));
+  const data = q.data;
+
+  async function run(key: string, fn: () => Promise<{ ok: true } | { ok: false; message: string }>) {
+    setBusy(key); setError(''); setInfo('');
+    const r = await fn();
+    setBusy(''); setConfirm('');
+    if (!r.ok) setError(r.message);
+    return r.ok;
+  }
+
+  async function invite(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget, f = new FormData(form), share = String(f.get('share'));
+    const parsed = inviteSchema.safeParse({ email: f.get('email'), role: f.get('role'), profileId: share === 'all' ? null : share });
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    if (parsed.data.email === d.email) return setError('You cannot invite yourself');
+    const ok = await run('invite', () => act.invite(parsed.data.profileId, parsed.data.email, parsed.data.role));
+    if (ok) { form.reset(); setOpen(false); setInfo(`Invitation sent to ${parsed.data.email}. Trivitha does not send emails yet, so ask them to log in with this address and accept it.`); }
+  }
+
+  const Confirm = ({ id, label, onYes }: { id: string; label: string; onYes: () => void }) =>
+    confirm === id
+      ? <button className="danger" disabled={busy === id} onClick={onYes}>{busy === id ? 'Working…' : label}</button>
+      : <button className="ib" aria-label={label} title={label} onClick={() => setConfirm(id)}><Icon name="x" /></button>;
+
+  return (
+    <div className="stack" style={{ maxWidth: 760 }}>
+      <div className="row between">
+        <div className="row">
+          <h1>Family sharing</h1>
+          <Tip text="Share one profile, or all of yours. Viewers can see readings, history and reports. Editors can also add and change readings. Only you can change profile details, share onward or delete a profile. People must accept before they see anything, and you can remove access at any time." />
+        </div>
+        {!open && owned.length > 0 && <button className="ib primary" aria-label="Invite someone" title="Invite someone" onClick={() => { setOpen(true); setError(''); setInfo(''); }}><Icon name="plus" /></button>}
+      </div>
+      {info && <div className="card" role="status"><p>{info}</p></div>}
+      {error && <p role="alert" className="error">{error}</p>}
+
+      {open && (
+        <form onSubmit={invite} className="card stack">
+          <h2>Invite someone</h2>
+          <label>Their email address<input name="email" type="email" autoComplete="off" required /></label>
+          <div className="two">
+            <label>Share<select name="share" defaultValue={owned[0]?.id}>{owned.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}<option value="all">All my profiles</option></select></label>
+            <label>Role<select name="role" defaultValue="viewer">{SHARE_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}: {r.help.toLowerCase()}</option>)}</select></label>
+          </div>
+          <div className="two"><button type="button" onClick={() => setOpen(false)}>Cancel</button><button className="primary" disabled={busy === 'invite'}>{busy === 'invite' ? 'Sending…' : 'Send invitation'}</button></div>
+        </form>
+      )}
+
+      {d.incoming.length > 0 && (
+        <>
+          <h2>Invitations for you</h2>
+          <div className="card list">
+            {d.incoming.map((i) => (
+              <div className="item" key={i.id}>
+                <span><b>{i.invitedByName}</b> invites you to {i.profileName ?? 'all their profiles'}<small>{roleLabel(i.role)}: {SHARE_ROLES.find((x) => x.value === i.role)!.help.toLowerCase()}</small></span>
+                <button disabled={!!busy} onClick={() => run(`d${i.id}`, () => act.respond(i.id, false))}>Decline</button>
+                <button className="primary" disabled={!!busy} onClick={() => run(`a${i.id}`, () => act.respond(i.id, true))}>{busy === `a${i.id}` ? '…' : 'Accept'}</button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h2>People with access to my profiles</h2>
+      {q.isPending && !data ? <div className="skel" style={{ height: 80 }} /> : (
+        <div className="card list">
+          {data?.owned.map((a) => {
+            const id = `${a.kind}-${a.profileId ?? a.ownerId}-${a.userId}`;
+            return (
+              <div className="item" key={id}>
+                <b className="av">{(a.email ?? '?')[0].toUpperCase()}</b>
+                <span>{a.email ?? 'A family member'}<small>{scope(a)}</small></span>
+                <select aria-label="Role" value={a.role} onChange={(e) => run(`r${id}`, () => act.setRole(a, e.target.value as ShareRole))}>{SHARE_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
+                <Confirm id={id} label="Confirm remove" onYes={() => run(id, () => act.removeAccess(a))} />
+              </div>
+            );
+          })}
+          {data?.sent.map((i) => (
+            <div className="item" key={i.id}>
+              <b className="av">{i.email[0].toUpperCase()}</b>
+              <span>{i.email}<small>{i.profileName ?? 'All my profiles'}, {roleLabel(i.role)}</small></span>
+              <em className="tag">Pending</em>
+              <Confirm id={`s${i.id}`} label="Confirm cancel" onYes={() => run(`s${i.id}`, () => act.revokeInvitation(i.id))} />
+            </div>
+          ))}
+          {data && data.owned.length + data.sent.length === 0 && <p className="empty">Nobody has access yet. Tap + to invite a family member.</p>}
+        </div>
+      )}
+
+      {!!data?.mine.length && (
+        <>
+          <h2>Shared with me</h2>
+          <div className="card list">
+            {data.mine.map((a) => {
+              const id = `m${a.kind}-${a.profileId ?? a.ownerId}`;
+              return (
+                <div className="item" key={id}>
+                  <span>{a.kind === 'workspace' ? `All of ${a.sharedByName ?? 'their'}'s profiles` : nameOf(a.profileId)}<small>Shared by {a.sharedByName ?? 'someone'}, {roleLabel(a.role)}</small></span>
+                  <Confirm id={id} label="Confirm leave" onYes={() => run(id, () => act.removeAccess(a, true))} />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

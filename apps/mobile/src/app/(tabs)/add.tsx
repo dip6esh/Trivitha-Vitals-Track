@@ -20,7 +20,7 @@ const blank: F = { systolic: '', diastolic: '', sugar: '', spo2: '', pulse: '', 
 export default function AddReading() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { active, unit, tz, queue } = useProfiles();
+  const { active, unit, tz, queue, canWriteActive, sharedBy } = useProfiles();
   const { session } = useSession();
   const [f, setF] = useState<F>(blank);
   const [ctx, setCtx] = useState('');
@@ -98,7 +98,9 @@ export default function AddReading() {
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
           <ProfileRail />
           <Title>{id ? 'Edit reading' : 'Add reading'}</Title>
-          {!active ? <Muted>Add a profile first, then you can record readings.</Muted> : saved ? (
+          {!active ? <Muted>Add a profile first, then you can record readings.</Muted> : !canWriteActive ? (
+            <Muted>{`You have view-only access to ${active.fullName}.${sharedBy[active.id] ? ` Ask ${sharedBy[active.id]} for Editor access if you need to add readings.` : ''}`}</Muted>
+          ) : saved ? (
             <View style={{ gap: 12 }} accessibilityRole="alert">
               <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{saved === 'queued' ? 'Kept on this phone, not saved yet' : `Reading saved for ${active.fullName}`}</Text>
               {saved === 'queued' && <Muted>You appear to be offline. It will be sent to your account automatically when you are back online.</Muted>}

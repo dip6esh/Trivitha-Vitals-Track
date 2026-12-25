@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 
 const COMING: Record<string, [string, number]> = {
-  sharing: ['Family sharing', 6],
   reminders: ['Reminders', 7],
 };
 

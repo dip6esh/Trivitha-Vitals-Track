@@ -157,3 +157,14 @@ export function OutboxBanner() {
     </View>
   );
 }
+
+export function InviteBanner({ onPress }: { onPress: () => void }) {
+  const { incoming } = useProfiles();
+  if (!incoming.length) return null;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ borderWidth: 1, borderColor: colors.violet, borderRadius: 14, padding: 14, gap: 4, backgroundColor: colors.card }}>
+      <Text style={{ fontWeight: '700', color: colors.ink }}>{incoming.length === 1 ? `${incoming[0].invitedByName} invited you to ${incoming[0].profileName ?? 'all their profiles'}` : `You have ${incoming.length} invitations`}</Text>
+      <Text style={{ color: colors.violetText }}>Review invitation</Text>
+    </Pressable>
+  );
+}

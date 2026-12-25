@@ -11,11 +11,19 @@ supabase/       migrations, rollbacks, and the login-with-username edge function
 
 ## Status
 
-Done on web and mobile: registration and login, profiles, readings (any number per day, even offline), the Home dashboard, History (search, filters, day grouping), Trends, and Reports (PDF, Excel, CSV).
+Done on web and mobile: registration and login, profiles, readings (any number per day, even offline), the Home dashboard, History (search, filters, day grouping), Trends, Reports (PDF, Excel, CSV), and family sharing.
 
-Not yet: profile photo upload, family sharing screens, reminders. Those screens say "Planned for Phase N".
+Not yet: profile photo upload, reminders. Those screens say "Planned for Phase N".
 
 Every reading is its own timestamped row. Temperature is stored in Celsius and converted for display.
+
+## Family sharing
+
+- Only an **owner** can invite, change roles, remove access or delete a profile. **Editors** can add and edit readings. **Viewers** can view readings, history and reports. Nobody but the owner can change profile details or share onward.
+- Invite by email: one profile, or all of an owner's profiles (including ones made later). The invited person must **accept** before they see anything. Owners can cancel an invitation or remove access at any time, and a person can leave.
+- Trivitha does **not send emails yet**. After inviting, ask the person to log in with that address; they see the invitation on opening the app. Inviting an address with no account gives the same answer as one with an account, so nobody can use it to find out who has an account.
+- Accepting requires the account's email to be confirmed. Keep "Confirm email" turned on in Supabase before real users arrive; otherwise anyone could register with another person's address and accept their invitation.
+- If someone has both profile-level and all-profiles access, the higher role applies.
 
 ## Fast opening, and what is kept on the device
 
@@ -47,7 +55,7 @@ The two `.env` files are already filled in with this project's URL and publishab
    npx supabase init            # only if there is no supabase/config file yet
    npx supabase login
    npx supabase link --project-ref ybsaihklioaviacjdwhx
-   npx supabase db push         # applies migrations 001 to 004
+   npx supabase db push         # applies migrations 001 to 005
    npx supabase functions deploy login-with-username --no-verify-jwt
    ```
 3. In the Supabase dashboard, Authentication, URL Configuration: add your site URL (for example `http://localhost:3000` while testing) and `trivitha://` as redirect URLs. While testing you can turn off "Confirm email" under Authentication, Sign In / Providers, Email. Turn it back on before real users arrive.

@@ -23,7 +23,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 
 export default function History() {
   const router = useRouter();
-  const { unit, tz } = useProfiles();
+  const { unit, tz, canWriteActive } = useProfiles();
   const { rows, reload, status } = useReadings();
   const [range, setRange] = useState<RangeKey>('30d');
   const [vital, setVital] = useState<VitalKey | ''>('');
@@ -68,7 +68,7 @@ export default function History() {
           </View>
         }
         renderSectionHeader={({ section }) => <Text style={{ fontWeight: '700', fontSize: 13, color: colors.violetText, marginTop: 14, marginBottom: 2 }}>{section.title}</Text>}
-        renderItem={({ item }) => <ReadingRow r={item} unit={unit} tz={tz} onEdit={() => router.navigate({ pathname: '/add', params: { id: item.id } })} onDelete={() => remove(item.id)} />}
+        renderItem={({ item }) => <ReadingRow r={item} unit={unit} tz={tz} onEdit={canWriteActive ? () => router.navigate({ pathname: '/add', params: { id: item.id } }) : undefined} onDelete={canWriteActive ? () => remove(item.id) : undefined} />}
         ListEmptyComponent={<Muted>No readings found. Add one or widen the filters.</Muted>}
       />
     </SafeAreaView>

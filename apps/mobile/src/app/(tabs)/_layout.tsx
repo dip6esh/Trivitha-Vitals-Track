@@ -17,6 +17,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="people" options={tab('People', 'people-outline')} />
         <Tabs.Screen name="add" options={tab('Add', 'add-circle-outline')} />
         <Tabs.Screen name="history" options={tab('History', 'time-outline')} />
+        <Tabs.Screen name="sharing" options={{ href: null, title: 'Family sharing' }} />
         <Tabs.Screen name="analytics" options={{ href: null, title: 'Trends' }} />
         <Tabs.Screen name="reports" options={tab('Reports', 'document-text-outline')} />
       </Tabs>

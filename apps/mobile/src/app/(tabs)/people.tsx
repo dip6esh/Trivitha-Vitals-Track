@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GENDERS, RELATIONSHIPS, ageFromDob, initialOf, profileFromRow, profileSchema, profileToRow, type HealthProfile } from '@trivitha/shared';
@@ -12,8 +12,9 @@ import { colors } from '@/lib/theme';
 const empty = { fullName: '', dateOfBirth: '', gender: '', relationship: '', height: '' };
 
 export default function People() {
+  const router = useRouter();
   const { session, signOut } = useSession();
-  const { reload: refreshAll, outbox } = useProfiles();
+  const { reload: refreshAll, outbox, sharedBy, roles } = useProfiles();
   const [profiles, setProfiles] = useState<HealthProfile[]>([]);
   const [form, setForm] = useState<(typeof empty & { id?: string }) | null>(null);
   const [error, setError] = useState('');
@@ -89,6 +90,7 @@ export default function People() {
         }
         ListFooterComponent={form ? undefined : (
           <View style={{ gap: 10, marginTop: 24 }}>
+            <Button title="Family sharing" kind="plain" onPress={() => router.navigate('/sharing')} />
             <Muted>To open quickly, Trivitha keeps the last data you viewed on this phone for up to 7 days. It is removed when you log out.</Muted>
             <Button title="Log out" kind="plain" onPress={() => (outbox.length
               ? Alert.alert('Log out with unsent readings?', `${outbox.length} reading(s) are not saved to your account yet. Logging out deletes them.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: signOut }])
@@ -107,11 +109,12 @@ export default function People() {
                 <Muted>{`${p.relationship}, ${ageFromDob(p.dateOfBirth)} years${p.archivedAt ? ', archived' : ''}`}</Muted>
               </View>
             </View>
+            {p.ownerId !== session?.user.id ? <Muted>{`Shared by ${sharedBy[p.id] ?? 'someone'}, ${roles[p.id] ?? 'viewer'}. Manage it under Family sharing.`}</Muted> : (
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Button title="Edit" kind="plain" onPress={() => setForm({ id: p.id, fullName: p.fullName, dateOfBirth: p.dateOfBirth, gender: p.gender, relationship: p.relationship, height: p.heightCm?.toString() ?? '' })} />
               <Button title={p.archivedAt ? 'Restore' : 'Archive'} kind="plain" onPress={() => archive(p)} />
               <Button title="Delete" kind="danger" onPress={() => remove(p)} />
-            </View>
+            </View>)}
           </Card>
         )}
       />

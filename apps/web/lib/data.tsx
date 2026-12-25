@@ -4,7 +4,10 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { del, get, keys, set } from 'idb-keyval';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { profileFromRow, profileToRow, readingFromRow, readingToRow, type HealthProfile, type ProfileInput, type Reading, type ReadingValues, type TempUnit } from '@trivitha/shared';
+import {
+  canWrite, invitationFromRow, profileAccessFromRow, profileFromRow, profileToRow, readingFromRow, readingToRow, rolesFor, workspaceAccessFromRow,
+  type AccessEntry, type HealthProfile, type Invitation, type ProfileInput, type Reading, type ReadingValues, type Role, type ShareRole, type TempUnit,
+} from '@trivitha/shared';
 import { getSupabase } from './supabase/browser';
 
 // ---------- What is kept on this device ----------
@@ -48,10 +51,11 @@ const saveOutbox = (uid: string, list: Pending[]) => { try { list.length ? local
 const isNetworkError = (e: { message?: string } | null) => !!e && (!navigator.onLine || /fetch|network|load failed|timeout/i.test(e.message ?? ''));
 
 // ---------- Context ----------
-type Base = { username: string; unit: TempUnit; profiles: HealthProfile[] };
+type Base = { username: string; unit: TempUnit; profiles: HealthProfile[]; roles: Record<string, Role>; sharedBy: Record<string, string>; incoming: Invitation[]; email: string };
 type Ctx = {
   uid: string; tz: string; username: string; unit: TempUnit; ready: boolean;
   allProfiles: HealthProfile[]; profiles: HealthProfile[]; active: HealthProfile | null; setActive: (id: string) => void;
+  roles: Record<string, Role>; sharedBy: Record<string, string>; incoming: Invitation[]; email: string; canWriteActive: boolean;
   baseState: { isFetching: boolean; isError: boolean; dataUpdatedAt: number };
   outbox: Pending[]; retryOutbox: () => Promise<void>; discardPending: (id: string) => void; queue: (p: Pending) => void;
 };
@@ -62,13 +66,28 @@ async function fetchBase(): Promise<Base> {
   const sb = getSupabase();
   const { data: { session } } = await sb.auth.getSession();
   const id = session?.user.id;
+  const email = (session?.user.email ?? '').toLowerCase();
   if (!id) throw new Error('Signed out');
-  const [a, p] = await Promise.all([
+  const [a, p, pa, wa, inv] = await Promise.all([
     sb.from('accounts').select('username,temperature_unit').eq('id', id).maybeSingle(),
     sb.from('health_profiles').select('*').order('created_at'),
+    sb.from('profile_access').select('*').eq('user_id', id),
+    sb.from('workspace_access').select('*').eq('user_id', id),
+    sb.from('profile_invitations').select('*').eq('status', 'pending').eq('email', email).order('created_at', { ascending: false }),
   ]);
-  if (a.error || p.error) throw a.error ?? p.error;
-  return { username: a.data?.username ?? '', unit: a.data?.temperature_unit === 'F' ? 'F' : 'C', profiles: (p.data ?? []).map(profileFromRow) };
+  const failed = a.error ?? p.error ?? pa.error ?? wa.error ?? inv.error;
+  if (failed) throw failed;
+  const profiles = (p.data ?? []).map(profileFromRow);
+  const mine: AccessEntry[] = [...(pa.data ?? []).map(profileAccessFromRow), ...(wa.data ?? []).map(workspaceAccessFromRow)];
+  const sharedBy: Record<string, string> = {};
+  for (const pr of profiles) {
+    const e = mine.find((x) => (x.kind === 'profile' ? x.profileId === pr.id : x.ownerId === pr.ownerId));
+    if (e?.sharedByName) sharedBy[pr.id] = e.sharedByName;
+  }
+  return {
+    username: a.data?.username ?? '', unit: a.data?.temperature_unit === 'F' ? 'F' : 'C', profiles, roles: rolesFor(id, profiles, mine), sharedBy,
+    incoming: (inv.data ?? []).map(invitationFromRow), email,
+  };
 }
 
 export async function fetchReadings(pid: string): Promise<Reading[]> {
@@ -92,7 +111,8 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
 
 function Inner({ uid, children }: { uid: string; children: ReactNode }) {
   const qc = useQueryClient();
-  const base = useQuery({ queryKey: ['base'], queryFn: fetchBase });
+  // Always re-check who you are and what you can see when the app opens; the saved copy is only shown while that happens.
+  const base = useQuery({ queryKey: ['base'], queryFn: fetchBase, refetchOnMount: 'always' });
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<Pending[]>([]);
@@ -125,6 +145,8 @@ function Inner({ uid, children }: { uid: string; children: ReactNode }) {
   }, [outbox.length > 0, retryOutbox]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: Ctx = {
+    roles: base.data?.roles ?? {}, sharedBy: base.data?.sharedBy ?? {}, incoming: base.data?.incoming ?? [], email: base.data?.email ?? '',
+    canWriteActive: canWrite(active ? base.data?.roles[active.id] : null),
     uid, tz, username: base.data?.username ?? '', unit: base.data?.unit ?? 'C', ready: base.data !== undefined, allProfiles, profiles, active, setActive,
     baseState: { isFetching: base.isFetching, isError: base.isError, dataUpdatedAt: base.dataUpdatedAt }, outbox, retryOutbox, discardPending, queue,
   };
@@ -202,5 +224,51 @@ export function useActions() {
       await wipeLocalData();
     },
     async clearLocal() { qc.clear(); await wipeLocalData({ keepOutbox: true }); await qc.invalidateQueries(); },
+  };
+}
+
+// ---------- Sharing ----------
+export type Sharing = { sent: Invitation[]; owned: AccessEntry[]; mine: AccessEntry[] };
+async function fetchSharing(uid: string): Promise<Sharing> {
+  const sb = getSupabase();
+  const [pa, wa, inv] = await Promise.all([
+    sb.from('profile_access').select('*'),
+    sb.from('workspace_access').select('*'),
+    sb.from('profile_invitations').select('*').eq('owner_id', uid).eq('status', 'pending').order('created_at', { ascending: false }),
+  ]);
+  const failed = pa.error ?? wa.error ?? inv.error;
+  if (failed) throw failed;
+  const all = [...(pa.data ?? []).map(profileAccessFromRow), ...(wa.data ?? []).map(workspaceAccessFromRow)];
+  return { sent: (inv.data ?? []).map(invitationFromRow), owned: all.filter((a) => a.userId !== uid), mine: all.filter((a) => a.userId === uid) };
+}
+export function useSharing() {
+  const { uid } = useAppData();
+  return useQuery({ queryKey: ['sharing'], queryFn: () => fetchSharing(uid), refetchOnMount: 'always' }); // opening the page always checks for changes made by others
+}
+
+const sharingError = (e: { code?: string; message?: string }) =>
+  ['22023', '42501', 'P0002'].includes(e.code ?? '') ? (e.message ?? 'That did not work') : isNetworkError(e) ? 'You appear to be offline. Sharing needs a connection.' : 'Something went wrong. Please try again.';
+
+export function useSharingActions() {
+  const qc = useQueryClient();
+  const done = (alsoBase = false) => { qc.invalidateQueries({ queryKey: ['sharing'] }); if (alsoBase) qc.invalidateQueries({ queryKey: ['base'] }); };
+  const sb = () => getSupabase();
+  type R = { ok: true } | { ok: false; message: string };
+  const wrap = async (p: PromiseLike<{ error: { code?: string; message?: string } | null }>, alsoBase = false): Promise<R> => {
+    const { error } = await p;
+    if (error) return { ok: false, message: sharingError(error) };
+    done(alsoBase);
+    return { ok: true };
+  };
+  return {
+    invite: (profileId: string | null, email: string, role: ShareRole) => wrap(sb().rpc('invite_to_profile', { p_profile: profileId, p_email: email, p_role: role })),
+    revokeInvitation: (id: string) => wrap(sb().from('profile_invitations').update({ status: 'revoked' }).eq('id', id)),
+    setRole: (a: AccessEntry, role: ShareRole) => wrap(a.kind === 'profile'
+      ? sb().from('profile_access').update({ role }).eq('profile_id', a.profileId!).eq('user_id', a.userId)
+      : sb().from('workspace_access').update({ role }).eq('owner_id', a.ownerId!).eq('user_id', a.userId)),
+    removeAccess: (a: AccessEntry, leaving = false) => wrap(a.kind === 'profile'
+      ? sb().from('profile_access').delete().eq('profile_id', a.profileId!).eq('user_id', a.userId)
+      : sb().from('workspace_access').delete().eq('owner_id', a.ownerId!).eq('user_id', a.userId), leaving),
+    respond: (id: string, accept: boolean) => wrap(sb().rpc(accept ? 'accept_invitation' : 'decline_invitation', { p_id: id }), true),
   };
 }

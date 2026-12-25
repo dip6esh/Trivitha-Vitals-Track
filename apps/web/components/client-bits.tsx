@@ -8,12 +8,12 @@ import { Icon } from './icons';
 
 type P = { id: string; fullName: string };
 export function ProfilePicker({ profiles, activeId }: { profiles: P[]; activeId: string }) {
-  const { setActive } = useAppData();
+  const { setActive, roles } = useAppData();
   return (
     <label className="pick">
       <Icon name="people" />
       <select value={activeId} aria-label="Profile" onChange={(e) => setActive(e.target.value)}>
-        {profiles.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
+        {profiles.map((p) => <option key={p.id} value={p.id}>{p.fullName}{roles[p.id] && roles[p.id] !== 'owner' ? ' (shared)' : ''}</option>)}
       </select>
     </label>
   );
